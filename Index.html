@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My English Mate</title>
+  <style>
+    body{font-family:-apple-system,sans-serif;margin:0;background:#f8fafc;color:#0f172a}
+    header{background:#fff;padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center}
+    main{padding:16px;max-width:680px;margin:0 auto;padding-bottom:80px}
+    .card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px;margin-bottom:12px}
+    button{background:#4f46e5;color:#fff;border:none;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer}
+    .ghost{background:#eef2ff;color:#4f46e5}
+    .hidden{display:none}
+    nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;justify-content:space-around;padding:10px 0}
+    nav button{background:none;color:#64748b}
+    .log{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px}
+    .msg{padding:9px 12px;border-radius:10px;font-size:14px}
+    .u{background:#4f46e5;color:#fff;align-self:flex-end}
+    .a{background:#eef2ff;color:#0f172a;align-self:flex-start}
+  </style>
+</head>
+<body>
+  <header>
+    <strong>My English Mate</strong>
+    <button class="ghost" onclick="setKey()">API 설정</button>
+  </header>
+  <main>
+    <section id="t-home" class="card">
+      <div style="font-size:12px;color:#64748b">오늘의 한마디</div>
+      <p id="q-en" style="font-weight:700;font-size:18px">Consistency beats intensity.</p>
+      <p id="q-ko" style="color:#64748b">꾸준함이 강도를 이깁니다.</p>
+      <button onclick="say(document.getElementById('q-en').textContent)">발음 듣기</button>
+    </section>
+    <section id="t-voice" class="card hidden">
+      <button id="callBtn" onclick="toggleCall()">음성 대화 시작</button>
+      <span id="st" style="margin-left:8px;color:#64748b">대기 중</span>
+      <div id="log" class="log"></div>
+    </section>
+    <section id="t-words" class="card hidden">
+      <div id="w-en" style="font-size:24px;font-weight:700;color:#4f46e5">takeaway</div>
+      <div id="w-ko" style="color:#64748b;margin:6px 0 12px">핵심 요점</div>
+      <button class="ghost" onclick="nextW()">다음 단어</button>
+      <button onclick="say(document.getElementById('w-en').textContent)">발음</button>
+    </section>
+  </main>
+  <nav>
+    <button onclick="tab('home')">홈</button>
+    <button onclick="tab('voice')">음성대화</button>
+    <button onclick="tab('words')">단어장</button>
+  </nav>
+  <script>
+    const words=[{en:'takeaway',ko:'핵심 요점'},{en:'momentum',ko:'추진력'},{en:'break even',ko:'손익분기점'}];
+    let wi=0,active=false,rec=null;
+    const tab=id=>['home','voice','words'].forEach(k=>document.getElementById('t-'+k).classList.toggle('hidden',k!==id));
+    const setKey=()=>{const v=prompt('Gemini API 키 입력',localStorage.getItem('gem_key')||'');if(v!==null)localStorage.setItem('gem_key',v.trim())};
+    const nextW=()=>{wi=(wi+1)%words.length;w-en.textContent=words[wi].en;w-ko.textContent=words[wi].ko};
+    const say=(t,cb)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(cb)u.onend=cb;speechSynthesis.speak(u)};
+    const add=(c,t)=>{const d=document.createElement('div');d.className='msg '+c;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight};
+    function toggleCall(){
+      if(active){active=false;rec&&rec.stop();speechSynthesis.cancel();st.textContent='대기 중';callBtn.textContent='음성 대화 시작';return}
+      const key=localStorage.getItem('gem_key');if(!key){setKey();return}
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){alert('이 브라우저는 음성 인식을 지원하지 않습니다.');return}
+      active=true;callBtn.textContent='통화 종료';listen();
+    }
+    function listen(){
+      if(!active)return;
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      rec=new SR();rec.lang='en-US';st.textContent='듣는 중...';
+      rec.onresult=async e=>{const t=e.results[0][0].transcript;add('u',t);await ask(t)};
+      rec.onerror=()=>{if(active)setTimeout(listen,800)};rec.start();
+    }
+    async function ask(t){
+      st.textContent='생각 중...';
+      const key=localStorage.getItem('gem_key');
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({contents:[{parts:[{text:`Reply as a concise English tutor in 1-2 short sentences: ${t}`}]}]})
+      });
+      const j=await r.json();
+      const reply=j?.candidates?.[0]?.content?.parts?.[0]?.text||'Please try again.';
+      add('a',reply);st.textContent='말하는 중...';
+      say(reply.replace(/\*/g,''),()=>{if(active)listen()});
+    }
+  </script>
+</body>
+</html>
