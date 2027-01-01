@@ -13,9 +13,9 @@
     .ghost{background:#eef2ff;color:#4f46e5}
     .hidden{display:none}
     nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e2e8f0;display:flex;justify-content:space-around;padding:10px 0}
-    nav button{background:none;color:#64748b}
+    nav button{background:none;color:#64748b;font-size:14px}
     .log{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-top:10px}
-    .msg{padding:9px 12px;border-radius:10px;font-size:14px}
+    .msg{padding:9px 12px;border-radius:10px;font-size:14px;line-height:1.45}
     .u{background:#4f46e5;color:#fff;align-self:flex-end}
     .a{background:#eef2ff;color:#0f172a;align-self:flex-start}
   </style>
@@ -50,39 +50,69 @@
     <button onclick="tab('words')">단어장</button>
   </nav>
   <script>
-    const words=[{en:'takeaway',ko:'핵심 요점'},{en:'momentum',ko:'추진력'},{en:'break even',ko:'손익분기점'}];
-    let wi=0,active=false,rec=null;
-    const tab=id=>['home','voice','words'].forEach(k=>document.getElementById('t-'+k).classList.toggle('hidden',k!==id));
-    const setKey=()=>{const v=prompt('Gemini API 키 입력',localStorage.getItem('gem_key')||'');if(v!==null)localStorage.setItem('gem_key',v.trim())};
-    const nextW=()=>{wi=(wi+1)%words.length;w-en.textContent=words[wi].en;w-ko.textContent=words[wi].ko};
-    const say=(t,cb)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';if(cb)u.onend=cb;speechSynthesis.speak(u)};
-    const add=(c,t)=>{const d=document.createElement('div');d.className='msg '+c;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight};
-    function toggleCall(){
-      if(active){active=false;rec&&rec.stop();speechSynthesis.cancel();st.textContent='대기 중';callBtn.textContent='음성 대화 시작';return}
-      const key=localStorage.getItem('gem_key');if(!key){setKey();return}
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!SR){alert('이 브라우저는 음성 인식을 지원하지 않습니다.');return}
-      active=true;callBtn.textContent='통화 종료';listen();
+    const words = [
+      {en: 'takeaway', ko: '핵심 요점'},
+      {en: 'momentum', ko: '추진력'},
+      {en: 'break even', ko: '손익분기점'}
+    ];
+    let wi = 0, active = false, rec = null;
+
+    const el = (id) => document.getElementById(id);
+
+    function tab(id) {
+      ['home', 'voice', 'words'].forEach(k => el('t-' + k).classList.toggle('hidden', k !== id));
     }
-    function listen(){
-      if(!active)return;
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      rec=new SR();rec.lang='en-US';st.textContent='듣는 중...';
-      rec.onresult=async e=>{const t=e.results[0][0].transcript;add('u',t);await ask(t)};
-      rec.onerror=()=>{if(active)setTimeout(listen,800)};rec.start();
+
+    function setKey() {
+      const v = prompt('Gemini API 키 입력', localStorage.getItem('gem_key') || '');
+      if (v !== null) localStorage.setItem('gem_key', v.trim());
     }
-    async function ask(t){
-      st.textContent='생각 중...';
-      const key=localStorage.getItem('gem_key');
-      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({contents:[{parts:[{text:`Reply as a concise English tutor in 1-2 short sentences: ${t}`}]}]})
-      });
-      const j=await r.json();
-      const reply=j?.candidates?.[0]?.content?.parts?.[0]?.text||'Please try again.';
-      add('a',reply);st.textContent='말하는 중...';
-      say(reply.replace(/\*/g,''),()=>{if(active)listen()});
+
+    function nextW() {
+      wi = (wi + 1) % words.length;
+      el('w-en').textContent = words[wi].en;
+      el('w-ko').textContent = words[wi].ko;
     }
-  </script>
-</body>
-</html>
+
+    function say(t, cb) {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = 'en-US';
+      if (cb) u.onend = cb;
+      speechSynthesis.speak(u);
+    }
+
+    function add(c, t) {
+      const d = document.createElement('div');
+      d.className = 'msg ' + c;
+      d.textContent = t;
+      const log = el('log');
+      log.appendChild(d);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function toggleCall() {
+      const st = el('st');
+      const callBtn = el('callBtn');
+      if (active) {
+        active = false;
+        if (rec) rec.stop();
+        speechSynthesis.cancel();
+        st.textContent = '대기 중';
+        callBtn.textContent = '음성 대화 시작';
+        return;
+      }
+      const key = localStorage.getItem('gem_key');
+      if (!key) {
+        setKey();
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert('이 브라우저는 음성 인식을 지원하지 않습니다. Safari 또는 Chrome을 이용해 주세요.');
+        return;
+      }
+      active = true;
+      callBtn.textContent = '통화 종료';
+      listen();
